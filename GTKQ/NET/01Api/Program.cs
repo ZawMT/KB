@@ -6,8 +6,17 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite("Data Source=jobs.db"));
+builder.Services.AddValidation();
 
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var timer = System.Diagnostics.Stopwatch.StartNew();
+    await next(context);
+    timer.Stop();
+    Console.WriteLine($"{context.Request.Method} {context.Request.Path} -> {context.Response.StatusCode} in {timer.ElapsedMilliseconds} ms");
+});
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
