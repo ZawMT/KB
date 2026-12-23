@@ -6,7 +6,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite("Data Source=jobs.db"));
+
+// Adding validation
 builder.Services.AddValidation();
+
+// Adding authentication and authorization
+builder.Services.AddAuthentication().AddJwtBearer();
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
@@ -25,6 +31,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
 var summaries = new[]
 {
@@ -52,7 +60,7 @@ app.MapPost("/applications", async (JobApplication job, AppDbContext db) =>
     db.JobApplications.Add(job);
     await db.SaveChangesAsync();
     return Results.Created($"/applications/{job.Id}", job);
-});
+}).RequireAuthorization();
 
 app.MapGet("/applications", async (AppDbContext db) =>
     await db.JobApplications.OrderByDescending(j => j.AppliedOn).ToListAsync());
