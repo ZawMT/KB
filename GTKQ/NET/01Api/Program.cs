@@ -1,8 +1,11 @@
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite("Data Source=jobs.db"));
 
 var app = builder.Build();
 
@@ -32,6 +35,18 @@ app.MapGet("/weatherforecast", () =>
     return forecast;
 })
 .WithName("GetWeatherForecast");
+
+app.MapGet("/hello/{name}", (string name) => $"Hi, howdy, {name}!");
+
+app.MapPost("/applications", async (JobApplication job, AppDbContext db) =>
+{
+    db.JobApplications.Add(job);
+    await db.SaveChangesAsync();
+    return Results.Created($"/applications/{job.Id}", job);
+});
+
+app.MapGet("/applications", async (AppDbContext db) =>
+    await db.JobApplications.OrderByDescending(j => j.AppliedOn).ToListAsync());
 
 app.Run();
 
