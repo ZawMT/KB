@@ -1,4 +1,8 @@
+using System.Security.Claims;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,8 +14,20 @@ builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite("Data Source=jobs.d
 // Adding validation
 builder.Services.AddValidation();
 
-// Adding authentication and authorization
-builder.Services.AddAuthentication().AddJwtBearer();
+// Adding authentication 
+var jwt = builder.Configuration.GetSection("Jwt");
+var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!));
+builder.Services.AddAuthentication().AddJwtBearer(o =>
+{
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = jwt["Issuer"],
+        ValidAudience = jwt["Audience"],
+        IssuerSigningKey = key
+    };
+});
+
+// Adding authorization
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
@@ -65,9 +81,28 @@ app.MapPost("/applications", async (JobApplication job, AppDbContext db) =>
 app.MapGet("/applications", async (AppDbContext db) =>
     await db.JobApplications.OrderByDescending(j => j.AppliedOn).ToListAsync());
 
+app.MapPost("/login", (LoginRequest req) =>
+{
+    if (req.Username != "demo" || req.Password != "demo123")
+        return Results.Unauthorized();
+
+    var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    {
+        Issuer = jwt["Issuer"],
+        Audience = jwt["Audience"],
+        Subject = new ClaimsIdentity([new Claim("sub", req.Username)]),
+        Expires = DateTime.UtcNow.AddHours(1),
+        SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
+    });
+
+    return Results.Ok(new { token });
+});
+
 app.Run();
 
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 {
     public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
 }
+
+record LoginRequest(string Username, string Password);
