@@ -30,6 +30,10 @@ builder.Services.AddAuthentication().AddJwtBearer(o =>
 // Adding authorization
 builder.Services.AddAuthorization();
 
+// Adding CORS
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+    p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod()));
+
 var app = builder.Build();
 
 app.Use(async (context, next) =>
@@ -47,6 +51,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
